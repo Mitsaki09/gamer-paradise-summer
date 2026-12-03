@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Летний ивент Gamer Paradise 2027</title>
+<meta name="description" content="Беги от Вити! Раннер для Gamer Paradise.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  @font-face { font-family: 'PS2P'; src: url('assets/press-start-2p-latin-400-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2190-21FF; font-display: swap; }
+  @font-face { font-family: 'PS2P'; src: url('assets/press-start-2p-cyrillic-400-normal.woff2') format('woff2');
+    unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; font-display: swap; }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #120b10; color: #fff; overflow: hidden;
+    font-family: 'Rubik', system-ui, sans-serif; overscroll-behavior: none; touch-action: manipulation; }
+  .hidden { display: none !important; }
+
+  /* ---------- Фон меню ---------- */
+  #menuBg { position: fixed; inset: 0; background: #2a1414 center top / cover no-repeat;
+    }
+
+  /* ---------- Громкость ---------- */
+  #volume { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+    z-index: 50; display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 12px;
+    background: rgba(20, 8, 12, .72); border: 3px solid #f4d16b; border-radius: 14px;
+    box-shadow: 0 4px 0 rgba(0,0,0,.45); }
+  #volume svg { width: 40px; height: 40px; flex: none; }
+  #volRange { -webkit-appearance: none; appearance: none; width: 170px; height: 12px; border-radius: 6px;
+    background: linear-gradient(90deg, #f4d16b var(--p, 60%), #4a3036 var(--p, 60%)); outline: none; cursor: pointer; }
+  #volRange::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%;
+    background: #fff; border: 4px solid #c0392b; cursor: pointer; }
+  #volRange::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 4px solid #c0392b; }
+  #volPct { font: 12px 'PS2P', monospace; width: 46px; text-align: right; color: #f4d16b; }
+
+  /* ---------- Пиксельные панели и кнопки ---------- */
+  .pixel { font-family: 'PS2P', monospace; }
+  .panel { background: rgba(22, 10, 14, .88); border: 4px solid #f4d16b;
+    box-shadow: 0 0 0 4px #3a1a1a, 0 10px 0 rgba(0,0,0,.4); border-radius: 6px; }
+  .pbtn { font: 18px/1 'PS2P', monospace; color: #fff; border: none; cursor: pointer; padding: 20px 28px;
+    border-radius: 6px; text-shadow: 2px 2px 0 rgba(0,0,0,.5); transition: transform .08s, filter .15s;
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,.3), 0 6px 0 #1a0c0c; }
+  .pbtn:hover:not(:disabled) { filter: brightness(1.15); transform: translateY(-2px); }
+  .pbtn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 -3px 0 rgba(0,0,0,.3), 0 2px 0 #1a0c0c; }
+  .pbtn:disabled { filter: grayscale(.8) brightness(.6); cursor: not-allowed; }
+  .green { background: #2f9a46; } .red { background: #c0392b; } .gold { background: #c98a1b; } .gray { background: #5b4b52; }
+
+  /* ---------- Экран ника ---------- */
+  #nickScreen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  #nickPanel { width: min(520px, 100%); padding: 26px 26px 24px; display: flex; flex-direction: column; gap: 16px;
+    max-height: calc(100% - 20px); overflow: auto; }
+  #nickPanel h2 { margin: 0; font: 18px/1.4 'PS2P', monospace; color: #f4d16b; text-align: center; }
+  #nickInput { font: 18px 'PS2P', monospace; padding: 14px; border-radius: 6px; border: 3px solid #8a5a3a;
+    background: #fff8ea; color: #2a1414; outline: none; width: 100%; }
+  #nickInput:focus { border-color: #f4d16b; }
+  .row { display: flex; gap: 16px; align-items: center; }
+  #avatarBox { width: 110px; height: 110px; flex: none; border-radius: 12px; background: #3a2228; border: 3px dashed #8a5a3a;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; }
+  #avatarBox canvas { width: 110px; height: 110px; }
+  #avatarLabel { font: 12px/1.7 'PS2P', monospace; color: #fff; cursor: pointer; }
+  #avatarLabel b { color: #f4d16b; font-weight: normal; }
+  .hint { font: 10px/1.6 'PS2P', monospace; color: #cbb; min-height: 16px; }
+  .err { color: #ff8a7a; }
+
+  /* ---------- Меню ---------- */
+  #menuScreen { position: fixed; inset: 0; z-index: 10; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 0 12px; }
+  #menuScreen > * { pointer-events: auto; }
+  #menuInfo { font: 11px/1.7 'PS2P', monospace; padding: 10px 16px; text-align: center; }
+  #menuInfo .y { color: #f4d16b; }
+  .btnRow { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+
+  /* ---------- Модалки ---------- */
+  .modalWrap { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55); display: flex;
+    align-items: center; justify-content: center; padding: 14px; }
+  .modal { width: min(640px, 100%); max-height: calc(100% - 10px); display: flex; flex-direction: column; padding: 20px; gap: 14px; }
+  .modal h2 { margin: 0; font: 16px/1.4 'PS2P', monospace; color: #f4d16b; text-align: center; }
+  #lbList { overflow: auto; flex: 1; min-height: 120px; }
+  #lbList table { width: 100%; border-collapse: collapse; font: 12px/1 'PS2P', monospace; }
+  #lbList td { padding: 10px 8px; border-bottom: 2px solid rgba(244, 209, 107, .15); }
+  #lbList td:first-child { width: 56px; color: #f4d16b; }
+  #lbList td:last-child { text-align: right; }
+  #lbList tr.me td { background: rgba(47, 154, 70, .35); }
+  #lbList tr.top1 td:first-child::after { content: ' ★'; }
+  #lbMine { font: 11px/1.6 'PS2P', monospace; text-align: center; color: #cfe; }
+
+  /* ---------- Игра ---------- */
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; }
+  #countdown { font: 900 min(30vh, 220px)/1 'Rubik', sans-serif; color: #fff;
+    text-shadow: 0 8px 0 #b3202a, 0 0 40px rgba(255,255,255,.6); }
+  #countdown.pop { animation: pop .9s ease-out; }
+  @keyframes pop { 0% { transform: scale(1.8); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(.85); opacity: 0; } }
+  #ctrlHint { position: fixed; bottom: 8vh; left: 0; right: 0; text-align: center; z-index: 21;
+    font: 700 18px 'Rubik', sans-serif; text-shadow: 0 2px 4px #000; pointer-events: none; }
+
+  #result { width: min(520px, 100%); padding: 24px; display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
+  #result .big { font: 28px/1.3 'PS2P', monospace; color: #fff; }
+  #result .rec { font: 13px/1.5 'PS2P', monospace; color: #7dff9a; }
+  #result .line { font: 12px/1.8 'PS2P', monospace; color: #f4d16b; }
+  #result .btnRow .pbtn { font-size: 13px; padding: 16px 18px; }
+
+  #pauseWrap .modal { align-items: center; text-align: center; }
+
+  #rotate { position: fixed; inset: 0; z-index: 60; background: #140b10; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 20px; font: 14px/1.7 'PS2P', monospace; text-align: center; padding: 24px; }
+  #rotate .ico { font-size: 64px; animation: rot 1.6s ease-in-out infinite; }
+  @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+  @media (orientation: portrait) and (max-width: 820px) { body.playing #rotate { display: flex; } }
+
+  @media (max-width: 700px), (max-height: 480px) {
+    .pbtn { font-size: 13px; padding: 15px 18px; }
+    #volume { padding: 6px 10px 6px 8px; gap: 8px; }
+    #volume svg { width: 32px; height: 32px; }
+    #volRange { width: 120px; }
+    #nickPanel { padding: 16px; gap: 12px; }
+    #nickPanel h2 { font-size: 14px; }
+    #menuInfo { font-size: 9px; }
+  }
+  #netErr { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 70; padding: 12px 16px;
+    font: 10px/1.6 'PS2P', monospace; color: #ffb4a8; max-width: 90vw; text-align: center; }
+</style>
+</head>
+<body>
+  <div id="menuBg"></div>
+  <canvas id="game" class="hidden"></canvas>
+
+  <!-- Громкость: всегда справа сверху -->
+  <div id="volume" title="Громкость">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f4d16b" d="M3 9v6h4l5 4V5L7 9H3z"/>
+      <path id="wave1" fill="none" stroke="#f4d16b" stroke-width="2" stroke-linecap="round" d="M15.5 9.2a4 4 0 0 1 0 5.6"/>
+      <path id="wave2" fill="none" stroke="#f4d16b" stroke-width="2" stroke-linecap="round" d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>
+    <input id="volRange" type="range" min="0" max="100" step="1" value="60" aria-label="Громкость">
+    <span id="volPct">60%</span>
+  </div>
+
+  <!-- 1. Ввод ника и фото -->
+  <div id="nickScreen" class="hidden">
+    <div id="nickPanel" class="panel">
+      <h2>Введите ник</h2>
+      <input id="nickInput" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Ник">
+      <div id="nickHint" class="hint">2–16 символов: буквы, цифры, пробел, _ . -</div>
+      <div class="row">
+        <div id="avatarBox" title="Загрузить фото"><canvas id="avatarPreview" width="220" height="220"></canvas></div>
+        <label id="avatarLabel" for="avatarFile">Загрузи свою фотографию, <b>тебе понравится</b> 📷</label>
+        <input id="avatarFile" type="file" accept="image/*" class="hidden">
+      </div>
+      <div id="avatarHint" class="hint"></div>
+      <button id="acceptBtn" class="pbtn green" disabled>Принять</button>
+    </div>
+  </div>
+
+  <!-- 2. Меню -->
+  <div id="menuScreen" class="hidden">
+    <div id="menuInfo" class="panel"></div>
+    <div class="btnRow">
+      <button id="playBtn" class="pbtn green">Играть</button>
+      <button id="lbBtn" class="pbtn red">Таблица лидеров</button>
+    </div>
+  </div>
+
+  <!-- Таблица лидеров -->
+  <div id="lbWrap" class="modalWrap hidden">
+    <div class="modal panel">
+      <h2 id="lbTitle">Таблица лидеров</h2>
+      <div id="lbList"></div>
+      <div id="lbMine"></div>
+      <button id="lbClose" class="pbtn gray">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Отсчёт -->
+  <div id="overlay" class="hidden"><div id="countdown"></div></div>
+  <div id="ctrlHint" class="hidden">Пробел / ↑ / тап — прыжок. Держи дольше — прыжок выше</div>
+
+  <!-- Итог -->
+  <div id="resultWrap" class="modalWrap hidden" style="background: rgba(0,0,0,.35); align-items: flex-end; padding-bottom: 3vh">
+    <div id="result" class="panel">
+      <div class="line">Твой счёт</div>
+      <div id="resScore" class="big">0</div>
+      <div id="resRecord" class="rec hidden">★ Новый рекорд! ★</div>
+      <div id="resInfo" class="line"></div>
+      <div class="btnRow">
+        <button id="againBtn" class="pbtn green">Ещё раз</button>
+        <button id="resLbBtn" class="pbtn red">Таблица</button>
+        <button id="menuBtn" class="pbtn gray">В меню</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Пауза -->
+  <div id="pauseWrap" class="modalWrap hidden">
+    <div class="modal panel">
+      <h2>Пауза</h2>
+      <button id="resumeBtn" class="pbtn green">Продолжить</button>
+    </div>
+  </div>
+
+  <div id="rotate"><div class="ico">📱</div>Поверни телефон горизонтально</div>
+  <div id="netErr" class="panel hidden"></div>
+
+  <script src="config.js?v=1"></script>
+  <script src="game.js?v=1"></script>
+</body>
+</html>
