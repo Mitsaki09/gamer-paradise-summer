@@ -15,7 +15,8 @@ window.GP_CONFIG = {
     leaderboardMusic: 'assets/leaderboard_music.mp3', // играет в таблице лидеров (пока как зимой, можно заменить; null = без отдельной музыки)
     voices: {
       start4s: ['assets/salo.mp3', 'assets/start2.mp3'],   // через 4 секунды после начала забега, случайная
-      faster3: 'assets/begi.mp3'              // на третьем «Быстрее!»
+      faster3: 'assets/begi.mp3',             // на третьем «Быстрее!»
+      hit: 'assets/hit.mp3'                   // когда обезьянка врезается и теряет жизнь
     },
     caughtText: 'Ты забанен',               // надпись, когда Витя поймал
     caughtEmoji: '😂'                         // смайлик рядом с надписью ('' — без смайлика)

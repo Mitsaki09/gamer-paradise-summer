@@ -258,10 +258,11 @@ async function openLeaderboard() {
       let mineShown = false;
       for (const r of rows) {
         const mine = player && r.player_id === player.id; if (mine) mineShown = true;
-        const nickHtml = r.place === 1
+        const podium = r.place <= 3;   // 1 — золото, 2 — серебро, 3 — бронза
+        const nickHtml = podium
           ? `<span class="crown">👑</span><span class="nick">${escapeHtml(r.nick)}</span>`
           : escapeHtml(r.nick);
-        html += `<tr class="${mine ? 'me' : ''} ${r.place === 1 ? 'top1' : ''}"><td>${r.place}</td><td>${nickHtml}</td><td>${r.best}</td></tr>`;
+        html += `<tr class="${mine ? 'me' : ''} ${podium ? 'podium top' + r.place : ''}"><td>${r.place}</td><td>${nickHtml}</td><td>${r.best}</td></tr>`;
       }
       $('lbList').innerHTML = html + '</table>';
       if (player && !mineShown && me && me.best > 0) $('lbMine').textContent = `Твоё место: ${me.rank} из ${me.total} (рекорд ${me.best})`;
@@ -1113,6 +1114,7 @@ function hitPlayer() {
   const g = G;
   g.lives--; g.inv = 1.4; g.monkey.flash = 1.4; g.shake = .5;
   burst(g.monkey.x, g.monkey.y - 50, ['#ffffff', '#ffd447', '#ff6b6b'], 14, 260);
+  Sound.playVoice('hit');   // звук, когда обезьянка теряет жизнь
   if (g.lives <= 0) startCaught();
 }
 function breakGift(o) {
