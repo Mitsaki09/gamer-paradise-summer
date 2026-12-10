@@ -76,6 +76,7 @@
   /* ---------- Модалки ---------- */
   .modalWrap { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55); display: flex;
     align-items: center; justify-content: center; padding: 14px; }
+  #lbWrap { z-index: 45; }   /* таблица лидеров всегда поверх окна результата */
   .modal { width: min(640px, 100%); max-height: calc(100% - 10px); display: flex; flex-direction: column; padding: 20px; gap: 14px; }
   .modal h2 { margin: 0; font: 16px/1.4 'PS2P', monospace; color: #f4d16b; text-align: center; }
   #lbList { overflow: auto; flex: 1; min-height: 120px; }
@@ -84,7 +85,18 @@
   #lbList td:first-child { width: 56px; color: #f4d16b; }
   #lbList td:last-child { text-align: right; }
   #lbList tr.me td { background: rgba(47, 154, 70, .35); }
-  #lbList tr.top1 td:first-child::after { content: ' ★'; }
+  /* первое место: золотая строка, корона, жирный крупный ник */
+  #lbList tr.top1 { background: linear-gradient(90deg, rgba(255,200,60,.42), rgba(255,200,60,.08)); }
+  #lbList tr.top1 td { padding-top: 16px; padding-bottom: 16px; border-bottom: 2px solid rgba(255,210,90,.6); }
+  #lbWrap .panel { background: rgba(22, 10, 14, .97); }
+  #lbList tr.top1 td:first-child { font-size: 18px; color: #ffd75e; text-shadow: 2px 2px 0 #6b4300; }
+  #lbList tr.top1 td:last-child { font-size: 16px; color: #ffd75e; text-shadow: 1px 0 0 #ffd75e, 2px 2px 0 #6b4300; }
+  #lbList tr.top1 .nick { font-size: 16px; color: #ffe27a; letter-spacing: 1px;
+    text-shadow: 1px 0 0 #ffe27a, 0 1px 0 #ffe27a, 1px 1px 0 #ffe27a, 3px 3px 0 #6b4300; }
+  #lbList tr.top1 .crown { display: inline-block; font-family: 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;
+    font-size: 24px; margin-right: 10px; vertical-align: -4px; animation: crown 1.6s ease-in-out infinite; }
+  @keyframes crown { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-4px) rotate(8deg); } }
+  #lbList tr.top1.me td { box-shadow: inset 0 3px 0 rgba(47,154,70,.9), inset 0 -3px 0 rgba(47,154,70,.9); }
   #lbMine { font: 11px/1.6 'PS2P', monospace; text-align: center; color: #cfe; }
 
   /* ---------- Игра ---------- */
@@ -203,7 +215,7 @@
   <div id="rotate"><div class="ico">📱</div>Поверни телефон горизонтально</div>
   <div id="netErr" class="panel hidden"></div>
 
-  <script src="config.js?v=1"></script>
-  <script src="game.js?v=1"></script>
+  <script src="config.js?v=2"></script>
+  <script src="game.js?v=2"></script>
 </body>
 </html>

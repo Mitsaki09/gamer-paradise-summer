@@ -33,11 +33,18 @@ function netError(msg) {
 const Sound = {
   ctx: null, gain: null, vol: LS.get('gp_volume', 60) / 100,
   menu: new Audio(CFG.season.menuMusic), game: new Audio(CFG.season.gameMusic),
-  fatality: CFG.season.fatalitySound ? new Audio(CFG.season.fatalitySound) : null,
+  // фразы при поимке: можно одну или список — тогда каждый раз выбирается случайная
+  fatalityList: [].concat(CFG.season.fatalitySound || []).map(p => new Audio(p)),
+  boost: CFG.season.boostMusic ? new Audio(CFG.season.boostMusic) : null,        // музыка супер-скорости
+  boostVoice: CFG.season.boostVoice ? new Audio(CFG.season.boostVoice) : null,   // фраза Вити на супер-скорости
+  lb: CFG.season.leaderboardMusic ? new Audio(CFG.season.leaderboardMusic) : null, // музыка в таблице лидеров
+  // другие фразы Вити: у каждого момента одна фраза или список (тогда случайная)
+  voices: Object.fromEntries(Object.entries(CFG.season.voices || {}).map(([k, p]) => [k, [].concat(p || []).map(x => new Audio(x))])),
   current: null,
+  all() { return [this.menu, this.game, this.boost, this.lb, ...this.fatalityList, this.boostVoice, ...Object.values(this.voices).flat()].filter(Boolean); },
   init() {
-    for (const a of [this.menu, this.game]) { a.loop = true; a.preload = 'auto'; }
-    if (this.fatality) this.fatality.preload = 'auto';
+    for (const a of [this.menu, this.game, this.boost, this.lb].filter(Boolean)) { a.loop = true; a.preload = 'auto'; }
+    for (const a of [...this.fatalityList, this.boostVoice, ...Object.values(this.voices).flat()].filter(Boolean)) a.preload = 'auto';
     this.applyVolume();
   },
   unlock() { // вызывается на первом действии пользователя
@@ -47,7 +54,7 @@ const Sound = {
       this.ctx = new AC();
       this.gain = this.ctx.createGain();
       this.gain.connect(this.ctx.destination);
-      for (const a of [this.menu, this.game, this.fatality].filter(Boolean)) {
+      for (const a of this.all()) {
         this.ctx.createMediaElementSource(a).connect(this.gain);
         a.volume = 1;
       }
@@ -56,9 +63,10 @@ const Sound = {
   },
   applyVolume() {
     if (this.gain) this.gain.gain.value = this.vol;
-    else for (const a of [this.menu, this.game, this.fatality].filter(Boolean)) a.volume = this.vol;
+    else for (const a of this.all()) a.volume = this.vol;
   },
   play(which) {
+    if (!this[which]) return;
     if (this.current === which && !this[which].paused) return;
     this.stopMusic();
     this.current = which;
@@ -68,9 +76,23 @@ const Sound = {
   },
   resumeMusic() { if (this.current) this[this.current].play().catch(() => {}); },
   pauseMusic() { if (this.current) this[this.current].pause(); },
-  stopMusic() { for (const a of [this.menu, this.game]) a.pause(); this.current = null; },
+  stopMusic() { for (const a of [this.menu, this.game, this.boost, this.lb].filter(Boolean)) a.pause(); this.inLb = false; this.current = null; },
+  playVoice(name) { const list = this.voices[name]; if (list && list.length) { const a = pick(list); a.currentTime = 0; a.play().catch(() => {}); } },
+  // таблица лидеров: пока открыта, играет только её песня, потом возвращается прежняя музыка
+  enterLeaderboard() {
+    if (!this.lb || this.inLb) return;
+    this.inLb = true;
+    for (const a of [this.menu, this.game, this.boost].filter(Boolean)) a.pause();
+    this.lb.currentTime = 0; this.lb.play().catch(() => {});
+  },
+  leaveLeaderboard() {
+    if (!this.lb || !this.inLb) return;
+    this.inLb = false; this.lb.pause();
+    this.resumeMusic();
+  },
+  playBoostVoice() { if (this.boostVoice) { this.boostVoice.currentTime = 0; this.boostVoice.play().catch(() => {}); } },
   playFatality() {
-    if (this.fatality) { this.fatality.currentTime = 0; this.fatality.play().catch(() => {}); return; }
+    if (this.fatalityList.length) { const a = pick(this.fatalityList); a.currentTime = 0; a.play().catch(() => {}); return; }
     if (!this.ctx) return;
     // Временная заглушка: тяжёлый удар + гонг, пока Витя не пришлёт запись
     const c = this.ctx, t = c.currentTime, out = this.gain;
@@ -223,6 +245,7 @@ $('acceptBtn').addEventListener('click', async () => {
 
 // ---------- Таблица лидеров ----------
 async function openLeaderboard() {
+  Sound.unlock(); Sound.enterLeaderboard();
   $('lbWrap').classList.remove('hidden');
   $('lbList').innerHTML = '<div class="hint" style="text-align:center;padding:30px">Загрузка...</div>';
   $('lbMine').textContent = '';
@@ -235,7 +258,10 @@ async function openLeaderboard() {
       let mineShown = false;
       for (const r of rows) {
         const mine = player && r.player_id === player.id; if (mine) mineShown = true;
-        html += `<tr class="${mine ? 'me' : ''} ${r.place === 1 ? 'top1' : ''}"><td>${r.place}</td><td>${escapeHtml(r.nick)}</td><td>${r.best}</td></tr>`;
+        const nickHtml = r.place === 1
+          ? `<span class="crown">👑</span><span class="nick">${escapeHtml(r.nick)}</span>`
+          : escapeHtml(r.nick);
+        html += `<tr class="${mine ? 'me' : ''} ${r.place === 1 ? 'top1' : ''}"><td>${r.place}</td><td>${nickHtml}</td><td>${r.best}</td></tr>`;
       }
       $('lbList').innerHTML = html + '</table>';
       if (player && !mineShown && me && me.best > 0) $('lbMine').textContent = `Твоё место: ${me.rank} из ${me.total} (рекорд ${me.best})`;
@@ -245,8 +271,9 @@ async function openLeaderboard() {
 }
 $('lbBtn').addEventListener('click', openLeaderboard);
 $('resLbBtn').addEventListener('click', openLeaderboard);
-$('lbClose').addEventListener('click', () => $('lbWrap').classList.add('hidden'));
-$('lbWrap').addEventListener('click', e => { if (e.target.id === 'lbWrap') $('lbWrap').classList.add('hidden'); });
+function closeLeaderboard() { $('lbWrap').classList.add('hidden'); Sound.leaveLeaderboard(); }
+$('lbClose').addEventListener('click', closeLeaderboard);
+$('lbWrap').addEventListener('click', e => { if (e.target.id === 'lbWrap') closeLeaderboard(); });
 
 $('playBtn').addEventListener('click', startCountdown);
 $('againBtn').addEventListener('click', startCountdown);
@@ -799,6 +826,7 @@ function drawVitya(x, px, py, o) {
     const tilt = o.headTilt || 0;
     x.save(); x.translate(6, -120); x.rotate(tilt + .04 + sw * .03);
     x.drawImage(vityaHead, -w / 2 + 4, -h + 22, w, h);
+    if (o.redEyes) drawRedEyes(x, -w / 2 + 4, -h + 22, w, h, o.t || 0);
     x.restore();
   } else {
     x.fillStyle = '#f0c8a8'; x.beginPath(); x.arc(0, -180, 55, 0, Math.PI * 2); x.fill();
@@ -983,9 +1011,26 @@ function update(dt) {
   if (g.mode === 'ready') { v.phase += dt * 2; return; }
 
   if (g.mode === 'run') {
-    g.speed = Math.min(1900, 600 + g.t * 26);
+    // разгон до 2150; после 4000 очков — супер-скорость до 2500
+    if (!g.boost && g.score >= 4000) {
+      g.boost = true; g.boostT = 0; g.speedFlash = 1.8; g.flashText = 'СУПЕР-СКОРОСТЬ! »»»';
+      Sound.playBoostVoice();          // Витя говорит фразу
+      Sound.play('boost');             // меняется фоновая музыка (если задана в config.js)
+    }
+    if (g.boost) g.boostT += dt;
+    g.speed = Math.min(g.boost ? 2500 : 2150, g.speed + 26 * dt);
     const tier = Math.floor((g.speed - 600) / 250);
-    if (tier > (g.tier || 0)) { g.tier = tier; g.speedFlash = 1.2; }
+    if (tier > (g.tier || 0)) {
+      g.tier = tier;
+      if (!g.speedFlash) {
+        g.speedFlash = 1.2; g.flashText = 'Быстрее! »»';
+        g.fastCount = (g.fastCount || 0) + 1;
+        if (g.fastCount === 3) Sound.playVoice('faster3');   // на третьем «Быстрее!» Витя кричит «Беги!»
+      }
+    }
+    // через 4 секунды после старта забега — фраза «сало»
+    g.runT = (g.runT || 0) + dt;
+    if (!g.saidStart && g.runT >= 4) { g.saidStart = true; Sound.playVoice('start4s'); }
     g.speedFlash = Math.max(0, (g.speedFlash || 0) - dt);
     const dx = g.speed * dt;
     g.dist += dx;
@@ -1027,10 +1072,10 @@ function update(dt) {
     g.obs = g.obs.filter(o => !o.broken);
   } else if (g.mode === 'caught') updateCaught(dt);
 }
-function jumpK(speed) { return clamp(speed / 600, 1, 3.2); }
+function jumpK(speed) { return clamp(speed / 600, 1, 4.2); }
 function jumpV0(k) { return 930 * Math.pow(k, .45); }
 function jumpG(k) { return 2500 * Math.pow(k, .9); }       // высота v0²/2g не меняется
-function fallMul(k) { return 1 + .5 * (k - 1) / 2.2; }     // падение до 1.5× быстрее на максимуме
+function fallMul(k) { return 1 + .5 * (k - 1) / 2.2; }     // чем быстрее бег, тем быстрее падение
 function airDistance(speed) {
   const k = jumpK(speed), v0 = jumpV0(k), g = jumpG(k), h = v0 * v0 / (2 * g);
   return speed * (v0 / g + Math.sqrt(2 * h / (g * fallMul(k))));
@@ -1058,8 +1103,11 @@ function spawnObstacle() {
   const s = g.speed;
   // иногда два препятствия подряд с коротким разрывом — нужно прыгать дважды
   const air = airDistance(s);   // сколько пролетает обезьянка за обычный прыжок
-  if (t > 15 && Math.random() < .3) g.nextGap = air + s * .18 + 100 + w;      // два препятствия подряд: быстро прыгать дважды
-  else g.nextGap = air + rnd(s * .24, s * .65) + 120 + w;
+  // расстояние до следующего препятствия — случайно: то вплотную, то средне, то длинная передышка
+  const r = Math.random();
+  if (t > 10 && r < .25) g.nextGap = air + rnd(s * .17, s * .3) + 100 + w;          // впритык: прыгать дважды быстро
+  else if (r < .7) g.nextGap = air + rnd(s * .3, s * .75) + 120 + w;                 // обычно
+  else g.nextGap = air + rnd(s * .75, s * 1.5) + 160 + w;                            // длинная пауза
 }
 function hitPlayer() {
   const g = G;
@@ -1176,7 +1224,7 @@ function render() {
     const gi = p.g; ctx.drawImage(gi.canvas, o.x + p.ox - gi.pad, GROUND - p.oy - gi.h - gi.pad + 4);
   }
   // Витя
-  const vOpts = { phase: v.phase, t: g.t };
+  const vOpts = { phase: v.phase, redEyes: !!g.boost, t: g.t };
   if (g.mode === 'run' && v.smashT < 1) {
     const s = v.smashT; vOpts.armFront = s < .4 ? lerp(-.2, -2.7, s / .4) : lerp(-2.7, -.7, (s - .4) / .6);
   }
@@ -1226,10 +1274,37 @@ function render() {
       ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx + len, yy); ctx.stroke();
     }
   }
+  // красный эффект супер-скорости
+  if (g.boost) drawBoostOverlay(g);
   // HUD
   drawHud();
   // надпись поимки
   if (g.mode === 'caught' && g.caught.textShown) drawCaughtText(g.caught.t - 1.9);
+}
+// ---------- Супер-скорость: красные глаза Вити и красная рамка экрана ----------
+function drawRedEyes(x, ix, iy, w, h, t) {
+  const eyes = (CFG.chaser.eyes || []), r = (CFG.chaser.eyeSize || .022) * w;
+  const pulse = .75 + .25 * Math.sin(t * 8);
+  for (const [fx, fy] of eyes) {
+    const ex = ix + fx * w, ey = iy + fy * h;
+    const gl = x.createRadialGradient(ex, ey, 0, ex, ey, r * 4.5);
+    gl.addColorStop(0, `rgba(255,40,30,${.7 * pulse})`); gl.addColorStop(1, 'rgba(255,0,0,0)');
+    x.fillStyle = gl; x.beginPath(); x.arc(ex, ey, r * 4.5, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ff1a1a'; x.beginPath(); x.arc(ex, ey, r * 1.15, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffd0c0'; x.beginPath(); x.arc(ex - r * .3, ey - r * .3, r * .35, 0, Math.PI * 2); x.fill();
+  }
+}
+function drawBoostOverlay(g) {
+  const k = Math.min(1, (g.boostT || 0) / 1.2);            // плавное появление
+  const pulse = .5 + .5 * Math.sin(g.t * 3);
+  ctx.save(); ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2;
+  const v = ctx.createRadialGradient(cx, cy, R * .45, cx, cy, R);
+  v.addColorStop(0, 'rgba(200,0,20,0)');
+  v.addColorStop(1, `rgba(200,0,20,${(.28 + .08 * pulse) * k})`);
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgba(255,30,40,${.05 * k})`; ctx.fillRect(0, 0, W, H);   // лёгкий общий оттенок
+  ctx.restore();
 }
 function drawStars(x, y, t) {
   ctx.fillStyle = '#ffd447';
@@ -1261,11 +1336,11 @@ function drawHud() {
   ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(20,20,50,.65)'; ctx.strokeText(sc, W / 2, 22);
   ctx.fillStyle = '#fff'; ctx.fillText(sc, W / 2, 22);
   if (g.speedFlash > 0 && g.mode === 'run') {
-    const k = g.speedFlash / 1.2;
+    const k = Math.min(1, g.speedFlash / 1.2);
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 2); ctx.translate(W / 2, 150); ctx.scale(1 + (1 - k) * .4, 1 + (1 - k) * .4);
     ctx.font = '900 46px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 8; ctx.strokeStyle = '#2a0508'; ctx.strokeText('Быстрее! »»', 0, 0);
-    ctx.fillStyle = '#ffd447'; ctx.fillText('Быстрее! »»', 0, 0); ctx.restore();
+    ctx.lineWidth = 8; ctx.strokeStyle = '#2a0508'; ctx.strokeText(g.flashText || 'Быстрее! »»', 0, 0);
+    ctx.fillStyle = g.boost && g.flashText !== 'Быстрее! »»' ? '#ff5a3c' : '#ffd447'; ctx.fillText(g.flashText || 'Быстрее! »»', 0, 0); ctx.restore();
   }
   if (me && me.best > 0) {
     ctx.font = '700 18px Rubik, sans-serif'; ctx.lineWidth = 4; const t = `Рекорд: ${me.best}`;
@@ -1278,11 +1353,18 @@ function drawCaughtText(t) {
   ctx.globalAlpha = k;
   ctx.translate(W / 2, 190); ctx.scale(s, s);
   ctx.font = '900 64px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const txt = CFG.season.caughtText;
-  const maxW = W * .9; const mw = ctx.measureText(txt).width; if (mw > maxW) ctx.scale(maxW / mw, maxW / mw);
-  ctx.lineWidth = 12; ctx.strokeStyle = '#2a0508'; ctx.strokeText(txt, 0, 6);
+  const txt = CFG.season.caughtText, emo = CFG.season.caughtEmoji || '';
+  const tw = ctx.measureText(txt).width, ew = emo ? 84 : 0, total = tw + ew;
+  const maxW = W * .9; if (total > maxW) ctx.scale(maxW / total, maxW / total);
+  const tx = -total / 2 + tw / 2;
+  ctx.lineWidth = 12; ctx.strokeStyle = '#2a0508'; ctx.strokeText(txt, tx, 6);
   const gr = ctx.createLinearGradient(0, -34, 0, 34); gr.addColorStop(0, '#ffdf5c'); gr.addColorStop(.5, '#ff6a1f'); gr.addColorStop(1, '#c4101c');
-  ctx.fillStyle = gr; ctx.fillText(txt, 0, 0);
+  ctx.fillStyle = gr; ctx.fillText(txt, tx, 0);
+  if (emo) {   // смайлик отдельно, без обводки, слегка покачивается
+    ctx.save(); ctx.translate(total / 2 - ew / 2 + 6, 2); ctx.rotate(Math.sin(t * 10) * .15);
+    ctx.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.fillStyle = '#ffcc33';
+    ctx.fillText(emo, 0, 0); ctx.restore();
+  }
   ctx.restore();
 }
 
