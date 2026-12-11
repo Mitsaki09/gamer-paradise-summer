@@ -38,10 +38,11 @@ const Sound = {
   boost: CFG.season.boostMusic ? new Audio(CFG.season.boostMusic) : null,        // музыка супер-скорости
   boostVoice: CFG.season.boostVoice ? new Audio(CFG.season.boostVoice) : null,   // фраза Вити на супер-скорости
   lb: CFG.season.leaderboardMusic ? new Audio(CFG.season.leaderboardMusic) : null, // музыка в таблице лидеров
+  flash: CFG.flash && CFG.flash.sound ? new Audio(CFG.flash.sound) : null,           // звук «25-го кадра»
   // другие фразы Вити: у каждого момента одна фраза или список (тогда случайная)
   voices: Object.fromEntries(Object.entries(CFG.season.voices || {}).map(([k, p]) => [k, [].concat(p || []).map(x => new Audio(x))])),
   current: null,
-  all() { return [this.menu, this.game, this.boost, this.lb, ...this.fatalityList, this.boostVoice, ...Object.values(this.voices).flat()].filter(Boolean); },
+  all() { return [this.menu, this.game, this.boost, this.lb, this.flash, ...this.fatalityList, this.boostVoice, ...Object.values(this.voices).flat()].filter(Boolean); },
   init() {
     for (const a of [this.menu, this.game, this.boost, this.lb].filter(Boolean)) { a.loop = true; a.preload = 'auto'; }
     for (const a of [...this.fatalityList, this.boostVoice, ...Object.values(this.voices).flat()].filter(Boolean)) a.preload = 'auto';
@@ -343,6 +344,8 @@ function drawMonkey(x, px, py, o) {
   x.restore();
 }
 
+let flashImg = null;   // картинка «25-го кадра» (config.js -> flash.image)
+if (CFG.flash && CFG.flash.image) loadAvatar(CFG.flash.image).then(i => { flashImg = i; });
 // ================= Темы сезонов =================
 // Всё оформление уровня: небо, фон, земля, частицы, препятствия, шапка обезьянки, костюм Вити.
 // Какая тема включена — задаётся в config.js (season.theme: 'winter' | 'spring' | 'summer' | 'autumn').
@@ -1035,6 +1038,16 @@ function update(dt) {
     }
     // через 4 секунды после старта забега — фраза «сало»
     g.runT = (g.runT || 0) + dt;
+    // «25-й кадр»: с шансом flash.chance один раз за забег, между 3-й секундой и третьим «Быстрее!»
+    if (g.flashAt === undefined) {
+      const F = CFG.flash || {};
+      g.flashAt = (flashImg && Math.random() < (F.chance ?? .2)) ? rnd(3, 27) : null;
+    }
+    if (g.flashAt !== null && !g.flashDone && g.runT >= g.flashAt && (g.fastCount || 0) < 3) {
+      g.flashDone = true; g.flashT = (CFG.flash && CFG.flash.duration) || .12; g.flashX = rnd(W * .55, W * .88);
+      if (Sound.flash) { Sound.flash.currentTime = 0; Sound.flash.play().catch(() => {}); }
+    }
+    if (g.flashT > 0) g.flashT -= dt;
     if (!g.saidStart && g.runT >= 4) { g.saidStart = true; Sound.playVoice('start4s'); }
     g.speedFlash = Math.max(0, (g.speedFlash || 0) - dt);
     // каждые 4000 очков (начиная с 8000) — крупная надпись по центру
