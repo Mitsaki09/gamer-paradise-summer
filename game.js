@@ -280,6 +280,10 @@ $('playBtn').addEventListener('click', startCountdown);
 $('againBtn').addEventListener('click', startCountdown);
 $('menuBtn').addEventListener('click', toMenu);
 $('resumeBtn').addEventListener('click', resume);
+// пауза: начать заново или выйти в меню (результат этого забега не сохраняется)
+function abandonRun() { if (!G) return; G.paused = false; G.mode = 'over'; $('pauseWrap').classList.add('hidden'); Sound.stopMusic(); }
+$('restartBtn').addEventListener('click', () => { abandonRun(); startCountdown(); });
+$('pauseMenuBtn').addEventListener('click', () => { abandonRun(); cancelAnimationFrame(raf); toMenu(); });
 
 // ================= Отрисовка персонажей =================
 function drawMonkey(x, px, py, o) {
@@ -1033,6 +1037,10 @@ function update(dt) {
     g.runT = (g.runT || 0) + dt;
     if (!g.saidStart && g.runT >= 4) { g.saidStart = true; Sound.playVoice('start4s'); }
     g.speedFlash = Math.max(0, (g.speedFlash || 0) - dt);
+    // каждые 4000 очков (начиная с 8000) — крупная надпись по центру
+    if (!g.nextMilestone) g.nextMilestone = 8000;
+    if (g.score >= g.nextMilestone) { g.msValue = g.nextMilestone; g.msT = 2; g.nextMilestone += 4000; }
+    g.msT = Math.max(0, (g.msT || 0) - dt);
     const dx = g.speed * dt;
     g.dist += dx;
     g.score += dx / 40;
@@ -1280,6 +1288,8 @@ function render() {
   if (g.boost) drawBoostOverlay(g);
   // HUD
   drawHud();
+  // надпись «8 000!», «12 000!» … по центру экрана
+  if (g.msT > 0 && g.mode === 'run') drawMilestone(g);
   // надпись поимки
   if (g.mode === 'caught' && g.caught.textShown) drawCaughtText(g.caught.t - 1.9);
 }
@@ -1306,6 +1316,29 @@ function drawBoostOverlay(g) {
   v.addColorStop(1, `rgba(200,0,20,${(.28 + .08 * pulse) * k})`);
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = `rgba(255,30,40,${.05 * k})`; ctx.fillRect(0, 0, W, H);   // лёгкий общий оттенок
+  ctx.restore();
+}
+function drawMilestone(g) {
+  const T2 = 2 - g.msT;                                   // сколько секунд прошло с появления
+  const pop = T2 < .25 ? ease(T2 / .25) : 1;               // быстрое появление
+  const fade = g.msT < .5 ? g.msT / .5 : 1;                // плавное исчезновение
+  const s = lerp(2.2, 1, pop) * (1 + .03 * Math.sin(T2 * 12));
+  const num = g.msValue.toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
+  ctx.save(); ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  ctx.globalAlpha = fade;
+  ctx.translate(W / 2, H * .4); ctx.scale(s, s);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // подложка-свечение, чтобы надпись читалась на любом фоне
+  const gl = ctx.createRadialGradient(0, 0, 10, 0, 0, 260);
+  gl.addColorStop(0, 'rgba(0,0,0,.45)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gl; ctx.fillRect(-300, -140, 600, 280);
+  ctx.font = '900 96px Rubik, sans-serif';
+  ctx.lineWidth = 14; ctx.strokeStyle = '#2a0508'; ctx.strokeText(num, 0, -8);
+  const gr = ctx.createLinearGradient(0, -50, 0, 40); gr.addColorStop(0, '#fff6b0'); gr.addColorStop(.5, '#ffd447'); gr.addColorStop(1, '#ff8a1f');
+  ctx.fillStyle = gr; ctx.fillText(num, 0, -8);
+  ctx.font = '900 34px Rubik, sans-serif';
+  ctx.lineWidth = 8; ctx.strokeText('ОЧКОВ!', 0, 58);
+  ctx.fillStyle = '#ffffff'; ctx.fillText('ОЧКОВ!', 0, 58);
   ctx.restore();
 }
 function drawStars(x, y, t) {
